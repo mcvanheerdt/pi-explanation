@@ -1,0 +1,14 @@
+{
+  "name": "pi-explanation",
+  "version": "0.1.0",
+  "description": "Chronological, expandable visibility into Pi's agent loop and context.",
+  "license": "MIT",
+  "keywords": ["pi-package", "observability"],
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*",
+    "@earendil-works/pi-tui": "*"
+  },
+  "pi": {
+    "extensions": ["./extension.ts"]
+  }
+}
