@@ -17,6 +17,11 @@ function oneLine(value: unknown, limit = 180): string {
   return (text ?? String(value)).replace(/\s+/g, " ").slice(0, limit);
 }
 
+function clipped(value: unknown, limit = 50): string {
+  const text = oneLine(value, Number.MAX_SAFE_INTEGER);
+  return text.length > limit ? `${text.slice(0, limit)}...` : text;
+}
+
 function messageText(message: any): string {
   if (typeof message?.content === "string") return message.content;
   if (!Array.isArray(message?.content)) return "";
@@ -44,8 +49,17 @@ export default function (pi: ExtensionAPI) {
     box.addChild(new Text(`${marker}  ${category} · ${theme.bold(data.title)}  ${theme.fg("muted", data.summary)}` +
       (expanded ? "" : ` ${theme.fg("dim", `(${keyHint("app.tools.expand", "details")})`)}`), 0, 0));
     if (expanded) {
-      for (const detail of data.details ?? []) box.addChild(new Text(theme.fg("dim", `  ${detail}`), 0, 0));
-      if (data.observed === false) box.addChild(new Text(theme.fg("warning", "  Inference, not directly observed by Pi's public extension events."), 0, 0));
+      (data.details ?? []).forEach((detail, index, details) => {
+        const previous = details[index - 1];
+        if (index > 0 && !detail.startsWith("* ") && !previous?.startsWith("* ")) {
+          box.addChild(new Text("", 0, 0));
+        }
+        box.addChild(new Text(theme.fg("dim", `  ${detail}`), 0, 0));
+      });
+      if (data.observed === false) {
+        if (data.details?.length) box.addChild(new Text("", 0, 0));
+        box.addChild(new Text(theme.fg("warning", "  Inference, not directly observed by Pi's public extension events."), 0, 0));
+      }
     }
     return box;
   });
@@ -84,9 +98,12 @@ export default function (pi: ExtensionAPI) {
     const model = ctx.model;
     emit({ category: "CONTEXT", title: "Context initialized", summary: `${files.length} instruction/context file(s) · ${skills.length} skill(s) · ${active.size} active tool(s)`, details: [
       `Harness: Pi; model: ${model ? `${model.provider}/${model.id}` : "unknown"}; thinking: ${pi.getThinkingLevel() ?? "unknown"}`,
-      `Instruction/context files: ${files.length ? files.map((file: any) => typeof file === "string" ? file : file.path ?? file.name ?? oneLine(file, 100)).join(", ") : "none reported"}`,
-      `Skills available/loaded in prompt: ${skills.length ? skills.map((skill: any) => `${skill.name ?? skill.filePath ?? "skill"}${skill.description ? ` — ${skill.description}` : ""}`).join("; ") : "none reported"}`,
-      `Tools: ${tools.map((tool: any) => `${active.has(tool.name) ? "active" : "available"} ${tool.name}${tool.description ? ` — ${tool.description}` : ""}`).join("; ") || "none reported"}`,
+      `Instruction/context files (${files.length}):`,
+      ...(files.length ? files.map((file: any) => `* ${typeof file === "string" ? file : file.path ?? file.name ?? oneLine(file, 100)}`) : ["* none reported"]),
+      `Skills available/loaded in prompt (${skills.length}):`,
+      ...(skills.length ? skills.map((skill: any) => `* ${skill.name ?? skill.filePath ?? "skill"}${skill.description ? ` — ${clipped(skill.description)}` : ""}`) : ["* none reported"]),
+      `Tools (${tools.length}):`,
+      ...(tools.length ? tools.map((tool: any) => `* ${active.has(tool.name) ? "active" : "available"} ${tool.name}${tool.description ? ` — ${clipped(tool.description)}` : ""}`) : ["* none reported"]),
       `Sandbox: not exposed by Pi's public extension API; no restriction is inferred.`,
       `Starting input: ${oneLine(event.messageType === "user" ? event.prompt : messageText(event.message), 300)}`,
     ] });
