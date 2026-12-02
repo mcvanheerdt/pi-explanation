@@ -33,6 +33,7 @@ function messageText(message: any): string {
 
 export default function (pi: ExtensionAPI) {
   let enabled = false;
+  let contextInitialized = false;
   let requestNumber = 0;
 
   const emit = (block: Block) => {
@@ -40,26 +41,23 @@ export default function (pi: ExtensionAPI) {
     pi.appendEntry<Block>(ENTRY, block);
   };
 
-  pi.registerEntryRenderer<Block>(ENTRY, (entry, { expanded, keyHint }, theme) => {
+  pi.registerEntryRenderer<Block>(ENTRY, (entry, _options, theme) => {
     const data = entry.data;
     if (!data) return new Text(theme.fg("accent", "▌ EXPLAIN · Empty event"), 0, 0);
     const marker = theme.fg("accent", "▌ EXPLAIN");
     const category = theme.fg("accent", theme.bold(data.category));
     const box = new Box(1, 0, (text) => theme.bg("customMessageBg", text));
-    box.addChild(new Text(`${marker}  ${category} · ${theme.bold(data.title)}  ${theme.fg("muted", data.summary)}` +
-      (expanded ? "" : ` ${theme.fg("dim", `(${keyHint("app.tools.expand", "details")})`)}`), 0, 0));
-    if (expanded) {
-      (data.details ?? []).forEach((detail, index, details) => {
-        const previous = details[index - 1];
-        if (index > 0 && !detail.startsWith("* ") && !previous?.startsWith("* ")) {
-          box.addChild(new Text("", 0, 0));
-        }
-        box.addChild(new Text(theme.fg("dim", `  ${detail}`), 0, 0));
-      });
-      if (data.observed === false) {
-        if (data.details?.length) box.addChild(new Text("", 0, 0));
-        box.addChild(new Text(theme.fg("warning", "  Inference, not directly observed by Pi's public extension events."), 0, 0));
+    box.addChild(new Text(`${marker}  ${category} · ${theme.bold(data.title)}  ${theme.fg("muted", data.summary)}`, 0, 0));
+    (data.details ?? []).forEach((detail, index, details) => {
+      const previous = details[index - 1];
+      if (index > 0 && !detail.startsWith("* ") && !previous?.startsWith("* ")) {
+        box.addChild(new Text("", 0, 0));
       }
+      box.addChild(new Text(theme.fg("dim", `  ${detail}`), 0, 0));
+    });
+    if (data.observed === false) {
+      if (data.details?.length) box.addChild(new Text("", 0, 0));
+      box.addChild(new Text(theme.fg("warning", "  Inference, not directly observed by Pi's public extension events."), 0, 0));
     }
     return box;
   });
@@ -75,6 +73,7 @@ export default function (pi: ExtensionAPI) {
 
   pi.on("session_start", (_event, ctx) => {
     enabled = false;
+    contextInitialized = false;
     ctx.ui.setStatus(STATUS, undefined);
     emit({ category: "HARNESS", title: "Session started", summary: `Pi · ${ctx.model ? `${ctx.model.provider}/${ctx.model.id}` : "model not selected"}`, details: [
       `Mode: ${ctx.mode}; session: ${ctx.sessionManager.getSessionFile() ?? "ephemeral"}`,
@@ -96,7 +95,9 @@ export default function (pi: ExtensionAPI) {
     const tools = pi.getAllTools();
     const active = new Set(pi.getActiveTools());
     const model = ctx.model;
-    emit({ category: "CONTEXT", title: "Context initialized", summary: `${files.length} instruction/context file(s) · ${skills.length} skill(s) · ${active.size} active tool(s)`, details: [
+    if (!contextInitialized && enabled) {
+      contextInitialized = true;
+      emit({ category: "CONTEXT", title: "Context initialized", summary: `${files.length} instruction/context file(s) · ${skills.length} skill(s) · ${active.size} active tool(s)`, details: [
       `Harness: Pi; model: ${model ? `${model.provider}/${model.id}` : "unknown"}; thinking: ${pi.getThinkingLevel() ?? "unknown"}`,
       `Instruction/context files (${files.length}):`,
       ...(files.length ? files.map((file: any) => `* ${typeof file === "string" ? file : file.path ?? file.name ?? oneLine(file, 100)}`) : ["* none reported"]),
@@ -106,7 +107,8 @@ export default function (pi: ExtensionAPI) {
       ...(tools.length ? tools.map((tool: any) => `* ${active.has(tool.name) ? "active" : "available"} ${tool.name}${tool.description ? ` — ${clipped(tool.description)}` : ""}`) : ["* none reported"]),
       `Sandbox: not exposed by Pi's public extension API; no restriction is inferred.`,
       `Starting input: ${oneLine(event.messageType === "user" ? event.prompt : messageText(event.message), 300)}`,
-    ] });
+      ] });
+    }
     if (event.messageType === "user") {
       const skill = event.prompt.match(/^\s*\/skill:([^\s]+)/);
       if (skill) emit({ category: "CONTEXT", title: "Skill requested", summary: skill[1], details: ["Observed the user's skill command; public events do not report the skill loader's complete activation rationale."], observed: false });
