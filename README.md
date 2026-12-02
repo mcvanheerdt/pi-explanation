@@ -6,7 +6,7 @@ A Pi extension that makes the agent loop visible as chronological, expandable **
 
 Install this directory as a Pi package, or copy `extension.ts` into `.pi/extensions/` (or `~/.pi/agent/extensions/`). For local development, run Pi with `pi -e ./extension.ts` from this repository.
 
-Use `/explanation` to toggle future blocks on or off. Existing entries remain in the session.
+Explanation mode starts disabled each session. Use `/explanation` to toggle future blocks on or off; turn it on when you want to see blocks. Existing entries remain in the session.
 
 ## What it shows
 

@@ -27,7 +27,7 @@ function messageText(message: any): string {
 }
 
 export default function (pi: ExtensionAPI) {
-  let enabled = true;
+  let enabled = false;
   let requestNumber = 0;
 
   const emit = (block: Block) => {
@@ -60,8 +60,8 @@ export default function (pi: ExtensionAPI) {
   });
 
   pi.on("session_start", (_event, ctx) => {
-    enabled = true;
-    ctx.ui.setStatus(STATUS, "EXPLAIN on");
+    enabled = false;
+    ctx.ui.setStatus(STATUS, undefined);
     emit({ category: "HARNESS", title: "Session started", summary: `Pi · ${ctx.model ? `${ctx.model.provider}/${ctx.model.id}` : "model not selected"}`, details: [
       `Mode: ${ctx.mode}; session: ${ctx.sessionManager.getSessionFile() ?? "ephemeral"}`,
       "This extension observes public lifecycle events; it does not change prompts, tools, or agent decisions.",
